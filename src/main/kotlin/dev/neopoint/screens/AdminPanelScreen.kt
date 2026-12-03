@@ -2,6 +2,7 @@ package dev.neopoint.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -24,13 +25,27 @@ private val TextSecondary = Color(0xFF6B7078)
 private val Accent = Color(0xFF2E5E4E)
 private val ErrorColor = Color(0xFFB3412F)
 
+private const val ALL = "Все"
+
 @Composable
 fun AdminPanelScreen(onBack: () -> Unit) {
     val reviews = remember { ReviewRepository.getAll() }
 
+    var categoryFilter by remember { mutableStateOf(ALL) }
+    var ratingFilter by remember { mutableStateOf(ALL) }
+    var onlyCritical by remember { mutableStateOf(false) }
+
+    // Статистика считается по всем отзывам, фильтры влияют только на список
     val overall = averageRating(reviews)
     val byCategory = averageByCategory(reviews)
     val criticalCount = criticalReviews(reviews).size
+
+    val filtered = filterReviews(
+        reviews = reviews,
+        category = categoryFilter.takeIf { it != ALL },
+        rating = ratingFilter.toIntOrNull(),
+        onlyCritical = onlyCritical
+    )
 
     Box(
         modifier = Modifier.fillMaxSize().background(Background),
@@ -96,14 +111,52 @@ fun AdminPanelScreen(onBack: () -> Unit) {
 
             Spacer(Modifier.height(16.dp))
 
-            if (reviews.isEmpty()) {
-                Text("Отзывов пока нет", fontSize = 14.sp, color = TextSecondary)
+            // Фильтры
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                FilterDropdown(
+                    label = "Категория",
+                    selected = categoryFilter,
+                    options = listOf(ALL) + REVIEW_CATEGORIES,
+                    onSelect = { categoryFilter = it },
+                    modifier = Modifier.weight(1f)
+                )
+                FilterDropdown(
+                    label = "Оценка",
+                    selected = ratingFilter,
+                    options = listOf(ALL, "1", "2", "3", "4", "5"),
+                    onSelect = { ratingFilter = it },
+                    modifier = Modifier.width(140.dp)
+                )
+                Row(
+                    modifier = Modifier.clickable { onlyCritical = !onlyCritical },
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Checkbox(
+                        checked = onlyCritical,
+                        onCheckedChange = { onlyCritical = it },
+                        colors = CheckboxDefaults.colors(checkedColor = ErrorColor)
+                    )
+                    Text("Только критичные", fontSize = 14.sp, color = TextPrimary)
+                }
+            }
+
+            Spacer(Modifier.height(16.dp))
+
+            if (filtered.isEmpty()) {
+                Text(
+                    if (reviews.isEmpty()) "Отзывов пока нет" else "Нет отзывов по выбранным фильтрам",
+                    fontSize = 14.sp,
+                    color = TextSecondary
+                )
             } else {
                 LazyColumn(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    items(reviews) { ReviewCard(it) }
+                    items(filtered) { ReviewCard(it) }
                 }
             }
         }
@@ -134,11 +187,12 @@ private fun StatCard(
 
 @Composable
 private fun ReviewCard(review: Review) {
+    val critical = review.rating <= 2
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(10.dp),
         color = CardColor,
-        border = BorderStroke(1.dp, Border),
+        border = BorderStroke(1.dp, if (critical) ErrorColor else Border),
         elevation = 0.dp
     ) {
         Column(Modifier.padding(16.dp)) {
@@ -152,13 +206,53 @@ private fun ReviewCard(review: Review) {
                 Text(
                     "★".repeat(review.rating) + "☆".repeat(5 - review.rating),
                     fontSize = 16.sp,
-                    color = Accent
+                    color = if (critical) ErrorColor else Accent
                 )
             }
             Spacer(Modifier.height(2.dp))
-            Text("${review.category} · ${review.date}", fontSize = 12.sp, color = TextSecondary)
+            Text(
+                "${review.category} · ${review.date}" + if (critical) " · критичный" else "",
+                fontSize = 12.sp,
+                color = if (critical) ErrorColor else TextSecondary
+            )
             Spacer(Modifier.height(8.dp))
             Text(review.text, fontSize = 14.sp, color = TextPrimary)
+        }
+    }
+}
+
+@Composable
+private fun FilterDropdown(
+    label: String,
+    selected: String,
+    options: List<String>,
+    onSelect: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var open by remember { mutableStateOf(false) }
+    Box(modifier) {
+        OutlinedTextField(
+            value = selected,
+            onValueChange = {},
+            readOnly = true,
+            label = { Text(label) },
+            trailingIcon = { Text("▾", color = TextSecondary, fontSize = 18.sp) },
+            colors = TextFieldDefaults.outlinedTextFieldColors(
+                textColor = TextPrimary,
+                focusedBorderColor = Accent,
+                unfocusedBorderColor = Border,
+                focusedLabelColor = Accent,
+                unfocusedLabelColor = TextSecondary
+            ),
+            modifier = Modifier.fillMaxWidth()
+        )
+        Box(Modifier.matchParentSize().clickable { open = true })
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            options.forEach { option ->
+                DropdownMenuItem(onClick = { onSelect(option); open = false }) {
+                    Text(option, color = TextPrimary)
+                }
+            }
         }
     }
 }
