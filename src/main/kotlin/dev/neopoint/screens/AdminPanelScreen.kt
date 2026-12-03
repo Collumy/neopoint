@@ -22,10 +22,15 @@ private val Border = Color(0xFFDDD9D0)
 private val TextPrimary = Color(0xFF23262B)
 private val TextSecondary = Color(0xFF6B7078)
 private val Accent = Color(0xFF2E5E4E)
+private val ErrorColor = Color(0xFFB3412F)
 
 @Composable
 fun AdminPanelScreen(onBack: () -> Unit) {
     val reviews = remember { ReviewRepository.getAll() }
+
+    val overall = averageRating(reviews)
+    val byCategory = averageByCategory(reviews)
+    val criticalCount = criticalReviews(reviews).size
 
     Box(
         modifier = Modifier.fillMaxSize().background(Background),
@@ -44,6 +49,53 @@ fun AdminPanelScreen(onBack: () -> Unit) {
             Text("Отзывы", fontSize = 26.sp, color = TextPrimary)
             Spacer(Modifier.height(16.dp))
 
+            // Сводка
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                StatCard(
+                    "Средняя оценка",
+                    if (reviews.isEmpty()) "—" else "%.2f".format(overall),
+                    Modifier.weight(1f)
+                )
+                StatCard("Всего отзывов", reviews.size.toString(), Modifier.weight(1f))
+                StatCard(
+                    "Критичных",
+                    criticalCount.toString(),
+                    Modifier.weight(1f),
+                    valueColor = if (criticalCount > 0) ErrorColor else TextPrimary
+                )
+            }
+
+            Spacer(Modifier.height(12.dp))
+
+            // Средняя оценка по категориям
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(10.dp),
+                color = CardColor,
+                border = BorderStroke(1.dp, Border),
+                elevation = 0.dp
+            ) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Средняя оценка по категориям", fontSize = 13.sp, color = TextSecondary)
+                    REVIEW_CATEGORIES.forEach { cat ->
+                        val count = reviews.count { it.category == cat }
+                        Row(Modifier.fillMaxWidth()) {
+                            Text(cat, fontSize = 14.sp, color = TextPrimary, modifier = Modifier.weight(1f))
+                            Text("отзывов: $count", fontSize = 13.sp, color = TextSecondary)
+                            Spacer(Modifier.width(16.dp))
+                            Text(
+                                byCategory[cat]?.let { "%.2f".format(it) } ?: "—",
+                                fontSize = 14.sp,
+                                color = TextPrimary,
+                                modifier = Modifier.width(40.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(16.dp))
+
             if (reviews.isEmpty()) {
                 Text("Отзывов пока нет", fontSize = 14.sp, color = TextSecondary)
             } else {
@@ -54,6 +106,28 @@ fun AdminPanelScreen(onBack: () -> Unit) {
                     items(reviews) { ReviewCard(it) }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun StatCard(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+    valueColor: Color = TextPrimary
+) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(10.dp),
+        color = CardColor,
+        border = BorderStroke(1.dp, Border),
+        elevation = 0.dp
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            Text(label, fontSize = 13.sp, color = TextSecondary)
+            Spacer(Modifier.height(4.dp))
+            Text(value, fontSize = 28.sp, color = valueColor)
         }
     }
 }
