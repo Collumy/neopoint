@@ -82,31 +82,13 @@ fun AdminPanelScreen(onBack: () -> Unit) {
 
             Spacer(Modifier.height(12.dp))
 
-            // Средняя оценка по категориям
-            Surface(
+            // Диаграммы
+            Row(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(10.dp),
-                color = CardColor,
-                border = BorderStroke(1.dp, Border),
-                elevation = 0.dp
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Средняя оценка по категориям", fontSize = 13.sp, color = TextSecondary)
-                    REVIEW_CATEGORIES.forEach { cat ->
-                        val count = reviews.count { it.category == cat }
-                        Row(Modifier.fillMaxWidth()) {
-                            Text(cat, fontSize = 14.sp, color = TextPrimary, modifier = Modifier.weight(1f))
-                            Text("отзывов: $count", fontSize = 13.sp, color = TextSecondary)
-                            Spacer(Modifier.width(16.dp))
-                            Text(
-                                byCategory[cat]?.let { "%.2f".format(it) } ?: "—",
-                                fontSize = 14.sp,
-                                color = TextPrimary,
-                                modifier = Modifier.width(40.dp)
-                            )
-                        }
-                    }
-                }
+                RatingPieCard(reviews, Modifier.weight(1f))
+                CategoryBarsCard(byCategory, Modifier.weight(1f))
             }
 
             Spacer(Modifier.height(16.dp))

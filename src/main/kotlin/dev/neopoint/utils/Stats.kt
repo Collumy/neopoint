@@ -21,7 +21,11 @@ fun filterReviews(
     rating: Int?,
     onlyCritical: Boolean
 ): List<Review> = reviews.filter { r ->
-        (category == null || r.category == category) &&
-        (rating == null || r.rating == rating) &&
-        (!onlyCritical || r.rating <= 2)
-    }
+    (category == null || r.category == category) &&
+            (rating == null || r.rating == rating) &&
+            (!onlyCritical || r.rating <= 2)
+}
+
+// Количество отзывов для каждой оценки от 1 до 5 (для диаграммы)
+fun ratingDistribution(reviews: List<Review>): Map<Int, Int> =
+    (1..5).associateWith { star -> reviews.count { it.rating == star } }
