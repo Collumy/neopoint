@@ -16,8 +16,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.neopoint.model.Review
-import java.awt.image.ImageConsumer
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.LocalDate
+import kotlin.time.Duration.Companion.milliseconds
 
 private val Background = Color(0xFFF3F1EC)
 private val CardColor = Color.White
@@ -30,6 +34,8 @@ private val StarOff = Color(0xFFD0CCC2)
 
 val REVIEW_CATEGORIES = listOf("Сервис", "Качество товара", "Скорость работы", "ИТ-поддержка")
 
+private const val MIN_TEXT_LENGTH = 10
+private const val MAX_TEXT_LENGTH = 500
 
 @Composable
 fun UserScreen(
@@ -44,13 +50,17 @@ fun UserScreen(
     var menuOpen by remember { mutableStateOf(false) }
     var submitted by remember { mutableStateOf(false) }
     var success by remember { mutableStateOf(false) }
+    var sending by remember { mutableStateOf(false) }
+
+    val scope = rememberCoroutineScope()
 
     val titleError = if (title.isBlank()) "Введите название" else null
     val categoryError = if (category == null) "Выберите категорию" else null
     val ratingError = if (rating == 0) "Поставьте оценку" else null
     val textError = when {
         text.isBlank() -> "Напишите текст отзыва"
-        text.trim().length < 10 -> "Минимум 10 символов"
+        text.trim().length < MIN_TEXT_LENGTH -> "Минимум $MIN_TEXT_LENGTH символов"
+        text.length > MAX_TEXT_LENGTH -> "Максимум $MAX_TEXT_LENGTH символов"
         else -> null
     }
 
@@ -63,6 +73,28 @@ fun UserScreen(
         unfocusedLabelColor = TextSecondary,
         errorBorderColor = ErrorColor
     )
+
+    fun send() {
+        submitted = true
+        val valid = titleError == null && categoryError == null &&
+                ratingError == null && textError == null
+        if (!valid || sending) return
+
+        val review = Review(title.trim(), category!!, rating, text.trim())
+        sending = true
+        success = false
+        scope.launch {
+            // Запись в базу выполняется вне UI-потока
+            withContext(Dispatchers.IO) {
+                onSubmit(review)
+                delay(700.milliseconds) // небольшая пауза, чтобы индикатор был заметен
+            }
+            title = ""; category = null; rating = 0; text = ""
+            submitted = false
+            sending = false
+            success = true
+        }
+    }
 
     Box(
         modifier = Modifier.fillMaxSize().background(Background),
@@ -80,7 +112,7 @@ fun UserScreen(
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 32.dp, vertical = 32.dp)
             ) {
-                TextButton(onClick = onBack, contentPadding = PaddingValues(0.dp)) {
+                TextButton(onClick = onBack, enabled = !sending, contentPadding = PaddingValues(0.dp)) {
                     Text("← Назад", color = TextSecondary, fontSize = 14.sp)
                 }
 
@@ -97,6 +129,7 @@ fun UserScreen(
                     onValueChange = { title = it; success = false },
                     label = { Text("Название") },
                     singleLine = true,
+                    enabled = !sending,
                     isError = submitted && titleError != null,
                     colors = fieldColors,
                     modifier = Modifier.fillMaxWidth()
@@ -111,18 +144,14 @@ fun UserScreen(
                         value = category ?: "",
                         onValueChange = {},
                         readOnly = true,
+                        enabled = !sending,
                         label = { Text("Категория") },
-                        trailingIcon = {
-                            Text("▾", color = TextSecondary, fontSize = 18.sp)
-                        },
+                        trailingIcon = { Text("▾", color = TextSecondary, fontSize = 18.sp) },
                         isError = submitted && categoryError != null,
                         colors = fieldColors,
                         modifier = Modifier.fillMaxWidth()
                     )
-                    // прозрачный слой, чтобы клик открывал меню
-                    Box(
-                        Modifier.matchParentSize().clickable { menuOpen = true }
-                    )
+                    Box(Modifier.matchParentSize().clickable(enabled = !sending) { menuOpen = true })
                     DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                         REVIEW_CATEGORIES.forEach { item ->
                             DropdownMenuItem(onClick = {
@@ -149,7 +178,7 @@ fun UserScreen(
                             fontSize = 32.sp,
                             color = if (i <= rating) Accent else StarOff,
                             modifier = Modifier
-                                .clickable { rating = i; success = false }
+                                .clickable(enabled = !sending) { rating = i; success = false }
                                 .padding(horizontal = 4.dp)
                         )
                     }
@@ -176,35 +205,50 @@ fun UserScreen(
                     value = text,
                     onValueChange = { text = it; success = false },
                     label = { Text("Текст отзыва") },
-                    isError = submitted && textError != null,
+                    enabled = !sending,
+                    isError = (submitted && textError != null) || text.length > MAX_TEXT_LENGTH,
                     colors = fieldColors,
                     modifier = Modifier.fillMaxWidth().height(160.dp)
                 )
-                ErrorText(if (submitted) textError else null)
+                // Ошибка слева, счётчик символов справа
+                Row(Modifier.fillMaxWidth()) {
+                    Box(Modifier.weight(1f)) {
+                        ErrorText(if (submitted) textError else null)
+                    }
+                    Text(
+                        text = "${text.length} / $MAX_TEXT_LENGTH",
+                        fontSize = 12.sp,
+                        color = if (text.length > MAX_TEXT_LENGTH) ErrorColor else TextSecondary,
+                        modifier = Modifier.padding(end = 4.dp, top = 2.dp)
+                    )
+                }
 
                 Spacer(Modifier.height(24.dp))
 
                 Button(
-                    onClick = {
-                        submitted = true
-                        if (titleError == null && categoryError == null &&
-                            ratingError == null && textError == null
-                        ) {
-                            onSubmit(Review(title.trim(), category!!, rating, text.trim()))
-                            title = ""; category = null; rating = 0; text = ""
-                            submitted = false
-                            success = true
-                        }
-                    },
+                    onClick = { send() },
+                    enabled = !sending,
                     modifier = Modifier.fillMaxWidth().height(48.dp),
                     shape = RoundedCornerShape(8.dp),
                     elevation = ButtonDefaults.elevation(0.dp, 0.dp),
                     colors = ButtonDefaults.buttonColors(
                         backgroundColor = Accent,
-                        contentColor = Color.White
+                        contentColor = Color.White,
+                        disabledBackgroundColor = Accent.copy(alpha = 0.7f),
+                        disabledContentColor = Color.White
                     )
                 ) {
-                    Text("Отправить", fontSize = 16.sp)
+                    if (sending) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(20.dp),
+                            color = Color.White,
+                            strokeWidth = 2.dp
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Text("Отправка...", fontSize = 16.sp)
+                    } else {
+                        Text("Отправить", fontSize = 16.sp)
+                    }
                 }
 
                 if (success) {
