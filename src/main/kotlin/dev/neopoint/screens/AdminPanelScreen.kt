@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.*
 import androidx.compose.runtime.*
@@ -15,27 +16,22 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.neopoint.model.Review
+import dev.neopoint.theme.AppCard
+import dev.neopoint.theme.AppTheme
+import dev.neopoint.theme.appFieldColors
 import dev.neopoint.utils.*
-
-private val Background = Color(0xFFF3F1EC)
-private val CardColor = Color.White
-private val Border = Color(0xFFDDD9D0)
-private val TextPrimary = Color(0xFF23262B)
-private val TextSecondary = Color(0xFF6B7078)
-private val Accent = Color(0xFF2E5E4E)
-private val ErrorColor = Color(0xFFB3412F)
 
 private const val ALL = "Все"
 
 @Composable
-fun AdminPanelScreen(onBack: () -> Unit) {
+fun AdminPanelScreen(login: String, onBack: () -> Unit) {
+    val c = AppTheme.colors
     val reviews = remember { ReviewRepository.getAll() }
 
     var categoryFilter by remember { mutableStateOf(ALL) }
     var ratingFilter by remember { mutableStateOf(ALL) }
     var onlyCritical by remember { mutableStateOf(false) }
 
-    // Статистика считается по всем отзывам, фильтры влияют только на список
     val overall = averageRating(reviews)
     val byCategory = averageByCategory(reviews)
     val criticalCount = criticalReviews(reviews).size
@@ -48,7 +44,7 @@ fun AdminPanelScreen(onBack: () -> Unit) {
     )
 
     Box(
-        modifier = Modifier.fillMaxSize().background(Background),
+        modifier = Modifier.fillMaxSize().background(c.background),
         contentAlignment = Alignment.TopCenter
     ) {
         Column(
@@ -57,14 +53,23 @@ fun AdminPanelScreen(onBack: () -> Unit) {
                 .fillMaxSize()
                 .padding(24.dp)
         ) {
-            TextButton(onClick = onBack, contentPadding = PaddingValues(0.dp)) {
-                Text("← Назад", color = TextSecondary, fontSize = 14.sp)
+            // Шапка: назад слева, аватар и логин справа
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TextButton(onClick = onBack, contentPadding = PaddingValues(0.dp)) {
+                    Text("← Назад", color = c.textSecondary, fontSize = 14.sp)
+                }
+                Spacer(Modifier.weight(1f))
+                Text(login, fontSize = 14.sp, color = c.textSecondary)
+                Spacer(Modifier.width(10.dp))
+                Avatar(login)
             }
 
-            Text("Отзывы", fontSize = 26.sp, color = TextPrimary)
+            Text("Отзывы", fontSize = 26.sp, color = c.textPrimary)
             Spacer(Modifier.height(16.dp))
 
-            // Сводка
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 StatCard(
                     "Средняя оценка",
@@ -76,13 +81,12 @@ fun AdminPanelScreen(onBack: () -> Unit) {
                     "Критичных",
                     criticalCount.toString(),
                     Modifier.weight(1f),
-                    valueColor = if (criticalCount > 0) ErrorColor else TextPrimary
+                    valueColor = if (criticalCount > 0) c.error else c.textPrimary
                 )
             }
 
             Spacer(Modifier.height(12.dp))
 
-            // Диаграммы
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -93,7 +97,6 @@ fun AdminPanelScreen(onBack: () -> Unit) {
 
             Spacer(Modifier.height(16.dp))
 
-            // Фильтры
             Row(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -119,9 +122,13 @@ fun AdminPanelScreen(onBack: () -> Unit) {
                     Checkbox(
                         checked = onlyCritical,
                         onCheckedChange = { onlyCritical = it },
-                        colors = CheckboxDefaults.colors(checkedColor = ErrorColor)
+                        colors = CheckboxDefaults.colors(
+                            checkedColor = c.error,
+                            uncheckedColor = c.textSecondary,
+                            checkmarkColor = c.card
+                        )
                     )
-                    Text("Только критичные", fontSize = 14.sp, color = TextPrimary)
+                    Text("Только критичные", fontSize = 14.sp, color = c.textPrimary)
                 }
             }
 
@@ -131,7 +138,7 @@ fun AdminPanelScreen(onBack: () -> Unit) {
                 Text(
                     if (reviews.isEmpty()) "Отзывов пока нет" else "Нет отзывов по выбранным фильтрам",
                     fontSize = 14.sp,
-                    color = TextSecondary
+                    color = c.textSecondary
                 )
             } else {
                 LazyColumn(
@@ -145,22 +152,30 @@ fun AdminPanelScreen(onBack: () -> Unit) {
     }
 }
 
+// Круг с первой буквой логина
+@Composable
+private fun Avatar(login: String) {
+    val c = AppTheme.colors
+    val letter = login.firstOrNull()?.uppercase() ?: "?"
+    Box(
+        modifier = Modifier.size(36.dp).background(c.accent, CircleShape),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(letter, fontSize = 16.sp, color = c.onAccent)
+    }
+}
+
 @Composable
 private fun StatCard(
     label: String,
     value: String,
     modifier: Modifier = Modifier,
-    valueColor: Color = TextPrimary
+    valueColor: Color = AppTheme.colors.textPrimary
 ) {
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(10.dp),
-        color = CardColor,
-        border = BorderStroke(1.dp, Border),
-        elevation = 0.dp
-    ) {
+    val c = AppTheme.colors
+    AppCard(modifier) {
         Column(Modifier.padding(16.dp)) {
-            Text(label, fontSize = 13.sp, color = TextSecondary)
+            Text(label, fontSize = 13.sp, color = c.textSecondary)
             Spacer(Modifier.height(4.dp))
             Text(value, fontSize = 28.sp, color = valueColor)
         }
@@ -169,36 +184,34 @@ private fun StatCard(
 
 @Composable
 private fun ReviewCard(review: Review) {
+    val c = AppTheme.colors
     val critical = review.rating <= 2
-    Surface(
+    AppCard(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(10.dp),
-        color = CardColor,
-        border = BorderStroke(1.dp, if (critical) ErrorColor else Border),
-        elevation = 0.dp
+        borderColor = if (critical) c.error else c.border
     ) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     review.title,
                     fontSize = 16.sp,
-                    color = TextPrimary,
+                    color = c.textPrimary,
                     modifier = Modifier.weight(1f)
                 )
                 Text(
                     "★".repeat(review.rating) + "☆".repeat(5 - review.rating),
                     fontSize = 16.sp,
-                    color = if (critical) ErrorColor else Accent
+                    color = if (critical) c.error else c.accent
                 )
             }
             Spacer(Modifier.height(2.dp))
             Text(
                 "${review.category} · ${review.date}" + if (critical) " · критичный" else "",
                 fontSize = 12.sp,
-                color = if (critical) ErrorColor else TextSecondary
+                color = if (critical) c.error else c.textSecondary
             )
             Spacer(Modifier.height(8.dp))
-            Text(review.text, fontSize = 14.sp, color = TextPrimary)
+            Text(review.text, fontSize = 14.sp, color = c.textPrimary)
         }
     }
 }
@@ -211,6 +224,7 @@ private fun FilterDropdown(
     onSelect: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val c = AppTheme.colors
     var open by remember { mutableStateOf(false) }
     Box(modifier) {
         OutlinedTextField(
@@ -218,21 +232,15 @@ private fun FilterDropdown(
             onValueChange = {},
             readOnly = true,
             label = { Text(label) },
-            trailingIcon = { Text("▾", color = TextSecondary, fontSize = 18.sp) },
-            colors = TextFieldDefaults.outlinedTextFieldColors(
-                textColor = TextPrimary,
-                focusedBorderColor = Accent,
-                unfocusedBorderColor = Border,
-                focusedLabelColor = Accent,
-                unfocusedLabelColor = TextSecondary
-            ),
+            trailingIcon = { Text("▾", color = c.textSecondary, fontSize = 18.sp) },
+            colors = appFieldColors(),
             modifier = Modifier.fillMaxWidth()
         )
         Box(Modifier.matchParentSize().clickable { open = true })
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             options.forEach { option ->
                 DropdownMenuItem(onClick = { onSelect(option); open = false }) {
-                    Text(option, color = TextPrimary)
+                    Text(option, color = c.textPrimary)
                 }
             }
         }

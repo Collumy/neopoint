@@ -16,21 +16,16 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.neopoint.model.Review
+import dev.neopoint.theme.AppCard
+import dev.neopoint.theme.AppTheme
+import dev.neopoint.theme.ErrorText
+import dev.neopoint.theme.appFieldColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import kotlin.time.Duration.Companion.milliseconds
-
-private val Background = Color(0xFFF3F1EC)
-private val CardColor = Color.White
-private val Border = Color(0xFFDDD9D0)
-private val TextPrimary = Color(0xFF23262B)
-private val TextSecondary = Color(0xFF6B7078)
-private val Accent = Color(0xFF2E5E4E)
-private val ErrorColor = Color(0xFFB3412F)
-private val StarOff = Color(0xFFD0CCC2)
 
 val REVIEW_CATEGORIES = listOf("Сервис", "Качество товара", "Скорость работы", "ИТ-поддержка")
 
@@ -42,6 +37,8 @@ fun UserScreen(
     onBack: () -> Unit,
     onSubmit: (Review) -> Unit = {}
 ) {
+    val c = AppTheme.colors
+
     var title by remember { mutableStateOf("") }
     var category by remember { mutableStateOf<String?>(null) }
     var rating by remember { mutableStateOf(0) }
@@ -64,15 +61,7 @@ fun UserScreen(
         else -> null
     }
 
-    val fieldColors = TextFieldDefaults.outlinedTextFieldColors(
-        textColor = TextPrimary,
-        focusedBorderColor = Accent,
-        unfocusedBorderColor = Border,
-        cursorColor = Accent,
-        focusedLabelColor = Accent,
-        unfocusedLabelColor = TextSecondary,
-        errorBorderColor = ErrorColor
-    )
+    val fieldColors = appFieldColors()
 
     fun send() {
         submitted = true
@@ -84,10 +73,9 @@ fun UserScreen(
         sending = true
         success = false
         scope.launch {
-            // Запись в базу выполняется вне UI-потока
             withContext(Dispatchers.IO) {
                 onSubmit(review)
-                delay(700.milliseconds) // небольшая пауза, чтобы индикатор был заметен
+                delay(700.milliseconds)
             }
             title = ""; category = null; rating = 0; text = ""
             submitted = false
@@ -97,15 +85,12 @@ fun UserScreen(
     }
 
     Box(
-        modifier = Modifier.fillMaxSize().background(Background),
+        modifier = Modifier.fillMaxSize().background(c.background),
         contentAlignment = Alignment.Center
     ) {
-        Surface(
+        AppCard(
             modifier = Modifier.width(520.dp).padding(16.dp),
-            shape = RoundedCornerShape(12.dp),
-            color = CardColor,
-            border = BorderStroke(1.dp, Border),
-            elevation = 0.dp
+            cornerRadius = 12.dp
         ) {
             Column(
                 modifier = Modifier
@@ -113,17 +98,16 @@ fun UserScreen(
                     .padding(horizontal = 32.dp, vertical = 32.dp)
             ) {
                 TextButton(onClick = onBack, enabled = !sending, contentPadding = PaddingValues(0.dp)) {
-                    Text("← Назад", color = TextSecondary, fontSize = 14.sp)
+                    Text("← Назад", color = c.textSecondary, fontSize = 14.sp)
                 }
 
                 Spacer(Modifier.height(8.dp))
-                Text("Новый отзыв", fontSize = 26.sp, color = TextPrimary)
+                Text("Новый отзыв", fontSize = 26.sp, color = c.textPrimary)
                 Spacer(Modifier.height(4.dp))
-                Text("Дата: ${LocalDate.now()}", fontSize = 13.sp, color = TextSecondary)
+                Text("Дата: ${LocalDate.now()}", fontSize = 13.sp, color = c.textSecondary)
 
                 Spacer(Modifier.height(24.dp))
 
-                // Название
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it; success = false },
@@ -138,7 +122,6 @@ fun UserScreen(
 
                 Spacer(Modifier.height(16.dp))
 
-                // Категория
                 Box {
                     OutlinedTextField(
                         value = category ?: "",
@@ -146,7 +129,7 @@ fun UserScreen(
                         readOnly = true,
                         enabled = !sending,
                         label = { Text("Категория") },
-                        trailingIcon = { Text("▾", color = TextSecondary, fontSize = 18.sp) },
+                        trailingIcon = { Text("▾", color = c.textSecondary, fontSize = 18.sp) },
                         isError = submitted && categoryError != null,
                         colors = fieldColors,
                         modifier = Modifier.fillMaxWidth()
@@ -159,7 +142,7 @@ fun UserScreen(
                                 menuOpen = false
                                 success = false
                             }) {
-                                Text(item, color = TextPrimary)
+                                Text(item, color = c.textPrimary)
                             }
                         }
                     }
@@ -168,15 +151,14 @@ fun UserScreen(
 
                 Spacer(Modifier.height(20.dp))
 
-                // Оценка / критичность
-                Text("Оценка", fontSize = 14.sp, color = TextSecondary)
+                Text("Оценка", fontSize = 14.sp, color = c.textSecondary)
                 Spacer(Modifier.height(4.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     for (i in 1..5) {
                         Text(
                             text = "★",
                             fontSize = 32.sp,
-                            color = if (i <= rating) Accent else StarOff,
+                            color = if (i <= rating) c.accent else c.starOff,
                             modifier = Modifier
                                 .clickable(enabled = !sending) { rating = i; success = false }
                                 .padding(horizontal = 4.dp)
@@ -193,14 +175,13 @@ fun UserScreen(
                             else -> ""
                         },
                         fontSize = 14.sp,
-                        color = if (rating in 1..2) ErrorColor else TextSecondary
+                        color = if (rating in 1..2) c.error else c.textSecondary
                     )
                 }
                 ErrorText(if (submitted) ratingError else null)
 
                 Spacer(Modifier.height(16.dp))
 
-                // Текст отзыва
                 OutlinedTextField(
                     value = text,
                     onValueChange = { text = it; success = false },
@@ -210,7 +191,6 @@ fun UserScreen(
                     colors = fieldColors,
                     modifier = Modifier.fillMaxWidth().height(160.dp)
                 )
-                // Ошибка слева, счётчик символов справа
                 Row(Modifier.fillMaxWidth()) {
                     Box(Modifier.weight(1f)) {
                         ErrorText(if (submitted) textError else null)
@@ -218,7 +198,7 @@ fun UserScreen(
                     Text(
                         text = "${text.length} / $MAX_TEXT_LENGTH",
                         fontSize = 12.sp,
-                        color = if (text.length > MAX_TEXT_LENGTH) ErrorColor else TextSecondary,
+                        color = if (text.length > MAX_TEXT_LENGTH) c.error else c.textSecondary,
                         modifier = Modifier.padding(end = 4.dp, top = 2.dp)
                     )
                 }
@@ -232,16 +212,16 @@ fun UserScreen(
                     shape = RoundedCornerShape(8.dp),
                     elevation = ButtonDefaults.elevation(0.dp, 0.dp),
                     colors = ButtonDefaults.buttonColors(
-                        backgroundColor = Accent,
-                        contentColor = Color.White,
-                        disabledBackgroundColor = Accent.copy(alpha = 0.7f),
-                        disabledContentColor = Color.White
+                        backgroundColor = c.accent,
+                        contentColor = c.onAccent,
+                        disabledBackgroundColor = c.accent.copy(alpha = 0.7f),
+                        disabledContentColor = c.onAccent
                     )
                 ) {
                     if (sending) {
                         CircularProgressIndicator(
                             modifier = Modifier.size(20.dp),
-                            color = Color.White,
+                            color = c.onAccent,
                             strokeWidth = 2.dp
                         )
                         Spacer(Modifier.width(10.dp))
@@ -253,21 +233,9 @@ fun UserScreen(
 
                 if (success) {
                     Spacer(Modifier.height(12.dp))
-                    Text("Отзыв отправлен, спасибо!", fontSize = 14.sp, color = Accent)
+                    Text("Отзыв отправлен, спасибо!", fontSize = 14.sp, color = c.accent)
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun ErrorText(message: String?) {
-    if (message != null) {
-        Text(
-            text = message,
-            color = ErrorColor,
-            fontSize = 12.sp,
-            modifier = Modifier.padding(start = 4.dp, top = 2.dp)
-        )
     }
 }
