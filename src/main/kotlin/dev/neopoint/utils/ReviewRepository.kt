@@ -25,7 +25,7 @@ object ReviewRepository {
                     """
                     CREATE TABLE IF NOT EXISTS reviews (
                         id INTEGER PRIMARY KEY AUTOINCREMENT,
-                        title TEXT NOT NULL,
+                        full_name TEXT NOT NULL,
                         category TEXT NOT NULL,
                         rating INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 5),
                         text TEXT NOT NULL,
@@ -39,9 +39,9 @@ object ReviewRepository {
 
     fun add(review: Review) {
         connection.prepareStatement(
-            "INSERT INTO reviews (title, category, rating, text, date) VALUES (?, ?, ?, ?, ?)"
+            "INSERT INTO reviews (full_name, category, rating, text, date) VALUES (?, ?, ?, ?, ?)"
         ).use { st ->
-            st.setString(1, review.title)
+            st.setString(1, review.fullName)
             st.setString(2, review.category)
             st.setInt(3, review.rating)
             st.setString(4, review.text)
@@ -53,10 +53,10 @@ object ReviewRepository {
     fun getAll(): List<Review> {
         val result = mutableListOf<Review>()
         connection.createStatement().use { st ->
-            st.executeQuery("SELECT title, category, rating, text, date FROM reviews ORDER BY id DESC").use { rs ->
+            st.executeQuery("SELECT full_name, category, rating, text, date FROM reviews ORDER BY id DESC").use { rs ->
                 while (rs.next()) {
                     result += Review(
-                        title = rs.getString("title"),
+                        fullName = rs.getString("full_name"),
                         category = rs.getString("category"),
                         rating = rs.getInt("rating"),
                         text = rs.getString("text"),

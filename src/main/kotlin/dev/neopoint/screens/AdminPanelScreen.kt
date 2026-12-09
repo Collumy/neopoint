@@ -193,7 +193,7 @@ private fun ReviewCard(review: Review) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    review.title,
+                    review.fullName,
                     fontSize = 16.sp,
                     color = c.textPrimary,
                     modifier = Modifier.weight(1f)

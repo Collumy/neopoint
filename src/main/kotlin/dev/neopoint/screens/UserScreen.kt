@@ -29,6 +29,7 @@ import kotlin.time.Duration.Companion.milliseconds
 
 val REVIEW_CATEGORIES = listOf("Сервис", "Качество товара", "Скорость работы", "ИТ-поддержка")
 
+private val FULL_NAME_REGEX = Regex("^[A-Za-zА-Яа-яЁё\\- ]+$")
 private const val MIN_TEXT_LENGTH = 10
 private const val MAX_TEXT_LENGTH = 500
 
@@ -39,7 +40,7 @@ fun UserScreen(
 ) {
     val c = AppTheme.colors
 
-    var title by remember { mutableStateOf("") }
+    var fullName by remember { mutableStateOf("") }
     var category by remember { mutableStateOf<String?>(null) }
     var rating by remember { mutableStateOf(0) }
     var text by remember { mutableStateOf("") }
@@ -51,7 +52,12 @@ fun UserScreen(
 
     val scope = rememberCoroutineScope()
 
-    val titleError = if (title.isBlank()) "Введите название" else null
+    val fullNameError = when {
+        fullName.isBlank() ->                                     "Введите ФИО"
+        !FULL_NAME_REGEX.matches(fullName.trim()) ->       "Только буквы, пробелы и дефис"
+        fullName.trim().split(Regex("\\s+")).size < 2 -> "Введите фамилию и имя"
+        else -> null
+    }
     val categoryError = if (category == null) "Выберите категорию" else null
     val ratingError = if (rating == 0) "Поставьте оценку" else null
     val textError = when {
@@ -65,11 +71,10 @@ fun UserScreen(
 
     fun send() {
         submitted = true
-        val valid = titleError == null && categoryError == null &&
-                ratingError == null && textError == null
+        val valid = fullNameError == null && categoryError == null && ratingError == null && textError == null
         if (!valid || sending) return
 
-        val review = Review(title.trim(), category!!, rating, text.trim())
+        val review = Review(fullName.trim(), category!!, rating, text.trim())
         sending = true
         success = false
         scope.launch {
@@ -77,7 +82,7 @@ fun UserScreen(
                 onSubmit(review)
                 delay(700.milliseconds)
             }
-            title = ""; category = null; rating = 0; text = ""
+            fullName = ""; category = null; rating = 0; text = ""
             submitted = false
             sending = false
             success = true
@@ -109,16 +114,16 @@ fun UserScreen(
                 Spacer(Modifier.height(24.dp))
 
                 OutlinedTextField(
-                    value = title,
-                    onValueChange = { title = it; success = false },
-                    label = { Text("Название") },
+                    value = fullName,
+                    onValueChange = { fullName = it; success = false },
+                    label = { Text("ФИО") },
                     singleLine = true,
                     enabled = !sending,
-                    isError = submitted && titleError != null,
+                    isError = submitted && fullNameError != null,
                     colors = fieldColors,
                     modifier = Modifier.fillMaxWidth()
                 )
-                ErrorText(if (submitted) titleError else null)
+                ErrorText(if (submitted) fullNameError else null)
 
                 Spacer(Modifier.height(16.dp))
 
